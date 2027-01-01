@@ -1,4 +1,4 @@
-# Lê os títulos do Público, da RTP e da CNN Portugal de 3 em 3 horas e grava-os em noticias.json.
+# Lê os títulos do Público, da RTP, da CNN Portugal, do Expresso, da Visão, do Negócios e dos jornais desportivos de 3 em 3 horas e grava-os em noticias.json.
 # Vai para um repositório público só para isto, em .github/workflows/noticias.yml. Não leva dados pessoais nem chaves.
 name: noticias
 on:
@@ -17,9 +17,11 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/recolhe.mjs" <<'FIM'
           import{writeFileSync}from'node:fs';
-          const F=[['Público','https://feeds.feedburner.com/PublicoRSS'],['RTP','https://www.rtp.pt/noticias/rss/pais'],['RTP','https://www.rtp.pt/noticias/rss/mundo'],['RTP','https://www.rtp.pt/noticias/rss'],['CNN Portugal','https://cnnportugal.iol.pt/rss.xml']];
+          const F=[['Público','https://feeds.feedburner.com/PublicoRSS'],['RTP','https://www.rtp.pt/noticias/rss/pais'],['RTP','https://www.rtp.pt/noticias/rss/mundo'],['RTP','https://www.rtp.pt/noticias/rss'],['CNN Portugal','https://cnnportugal.iol.pt/rss.xml'],['Expresso','https://feeds.feedburner.com/expresso-geral'],['Visão','https://visao.pt/feed/'],['Negócios','https://www.jornaldenegocios.pt/rss'],['Record','https://www.record.pt/rss'],['A Bola','https://www.abola.pt/rss-articles.xml'],['Maisfutebol','https://www.maisfutebol.iol.pt/rss.xml'],['zerozero','https://www.zerozero.pt/rss/noticias.php'],['AutoSport','https://www.autosport.pt/feed/?cat=49,50,52,53,54'],['Fair Play','https://fairplay.pt/feed/'],['RTP','https://www.rtp.pt/noticias/rss/desporto'],['Público','https://feeds.feedburner.com/PublicoDesporto']];
           const limpo=s=>(s||'').replace(/<!\[CDATA\[|\]\]>/g,'').trim();
-          const r=await Promise.allSettled(F.map(async([j,u])=>{const x=await fetch(u,{signal:AbortSignal.timeout(20000)});if(!x.ok)throw Error(j+' '+x.status);return[...(await x.text()).matchAll(/<item[\s>][\s\S]*?<\/item>/g)].slice(0,30).map(([s])=>{const v=k=>limpo(s.match(new RegExp(`<${k}[^>]*>([\\s\\S]*?)</${k}>`))?.[1]);return{j,t:v('title'),u:v('link'),q:v('pubDate'),i:(s.match(/<img src="([^"]+)"/)?.[1]||'').replace(/&amp;/g,'&')}})}));
+          // o Negócios e o Record não vêm em UTF-8
+          const texto=b=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{return new TextDecoder('windows-1252').decode(b)}};
+          const r=await Promise.allSettled(F.map(async([j,u])=>{const x=await fetch(u,{signal:AbortSignal.timeout(20000)});if(!x.ok)throw Error(j+' '+x.status);return[...texto(await x.arrayBuffer()).matchAll(/<item[\s>][\s\S]*?<\/item>/g)].slice(0,30).map(([s])=>{const v=k=>limpo(s.match(new RegExp(`<${k}[^>]*>([\\s\\S]*?)</${k}>`))?.[1]);return{j,t:v('title'),u:v('link'),q:v('pubDate'),i:(s.match(/<img src="([^"]+)"/)?.[1]||'').replace(/&amp;/g,'&')}})}));
           r.forEach(x=>x.reason&&console.warn(String(x.reason)));
           const l=[...new Map(r.flatMap(x=>x.value||[]).filter(x=>x.t&&x.u).map(x=>[x.u,x])).values()];
           if(!l.length)throw Error('Nenhum jornal respondeu');
